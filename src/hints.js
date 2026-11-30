@@ -10,18 +10,17 @@ import iconJoystick from './icons/joystick.svg?raw';
 const ICONS = { a: iconA, x: iconX, i: iconI, s: iconS, joystick: iconJoystick };
 
 // Inlined so the icons take their color from CSS (fill="currentColor")
-// Mask ids are suffixed so an icon used twice (the joystick) keeps its own mask
-document.querySelectorAll('.axis-icon[data-icon]').forEach((element, index) => {
-    element.innerHTML = ICONS[element.dataset.icon].replace(/(id="|url\(#)([\w-]+-mask)/g, `$1$2-${index}`);
+document.querySelectorAll('.axis-icon[data-icon]').forEach((element) => {
+    element.innerHTML = ICONS[element.dataset.icon];
 });
 
 /**
- * Press the matching button icon, either group.
+ * Press the matching button brick, either group.
  * Keyboard (Enter, Space) and gamepad presses go through Axis too, so they light up the same icons.
  */
-const buttons = document.querySelectorAll('.axis-icon[data-axis-key]');
-const joystick1 = document.querySelector('.axis-icon[data-axis-joystick="1"]');
-const joystick2 = document.querySelector('.axis-icon[data-axis-joystick="2"]');
+const buttons = document.querySelectorAll('.key[data-axis-key]');
+const joystick1 = document.querySelector('.key[data-axis-joystick="1"]');
+const joystick2 = document.querySelector('.key[data-axis-joystick="2"]');
 
 function setPressed(axisKey, isPressed) {
     buttons.forEach((button) => {

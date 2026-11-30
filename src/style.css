@@ -18,8 +18,6 @@ body > canvas {
  */
 :root {
     --lego-red: #ff0000;
-    --lego-blue: #0000ff;
-    --lego-yellow: #ffff00;
     --lego-ink: #1b2a34;
 }
 
@@ -51,23 +49,64 @@ body > canvas {
     white-space: nowrap;
 }
 
-.hint .axis-icon:last-of-type {
-    margin-right: 4px;
+.hint .key:last-of-type {
+    margin-right: 6px;
 }
 
-/* Axis machine inputs, colored from the lego palette */
-.axis-icon {
-    --icon-color: var(--lego-ink);
+/* Each control is a small brick: studs on top, darker bottom edge, Axis icon printed on it */
+.key {
+    --key-color: var(--lego-red);
+    --key-text: #fff;
 
-    display: inline-block;
-    width: 30px;
-    height: 30px;
-    color: var(--icon-color);
-    /* Same darker bottom edge as a brick */
-    filter: drop-shadow(0 2px 0 rgb(0 0 0 / 0.22));
+    position: relative;
+    display: inline-grid;
+    place-items: center;
+    min-width: 42px;
+    height: 36px;
+    margin-top: 5px;
+    padding: 0 10px 4px;
+    box-sizing: border-box;
+    border-radius: 5px;
+    background: var(--key-color);
+    color: var(--key-text);
+    box-shadow:
+        inset 0 -5px 0 rgb(0 0 0 / 0.22),
+        inset 0 1px 0 rgb(255 255 255 / 0.25);
     transition:
         transform 80ms ease-out,
-        filter 80ms ease-out;
+        box-shadow 80ms ease-out;
+}
+
+.key::before {
+    content: '';
+    position: absolute;
+    top: -5px;
+    left: 50%;
+    width: 15px;
+    height: 5px;
+    margin-left: -7.5px;
+    border-radius: 3px 3px 0 0;
+    background: var(--key-color);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.3);
+}
+
+/* Buttons are red bricks, joysticks stay dark */
+.key--stick {
+    --key-color: var(--lego-ink);
+}
+
+.key.is-pressed {
+    transform: translateY(3px);
+    box-shadow:
+        inset 0 -2px 0 rgb(0 0 0 / 0.22),
+        inset 0 1px 0 rgb(255 255 255 / 0.25);
+}
+
+/* Axis icons take the brick's text color (fill="currentColor") */
+.axis-icon {
+    display: block;
+    width: 15px;
+    height: 15px;
 }
 
 .axis-icon svg {
@@ -76,32 +115,14 @@ body > canvas {
     height: 100%;
 }
 
-.axis-icon--red {
-    --icon-color: var(--lego-red);
-}
-
-.axis-icon--blue {
-    --icon-color: var(--lego-blue);
-}
-
-.axis-icon--yellow {
-    /* Pure yellow disappears on the light floor */
-    --icon-color: #f2c300;
-}
-
-.axis-icon.is-pressed {
-    transform: translateY(2px);
-    filter: drop-shadow(0 0 0 rgb(0 0 0 / 0.22));
-}
-
 /*
  * The stick tilts around its base (top of the base plate, in viewBox units).
  * --stick-x (-1..1) rotates it left / right; up and down cannot rotate in a side view,
  * so --stick-y-abs (0..1) shortens it, as if it leaned away or towards the player.
  */
-.axis-icon--stick .joystick-stick {
+.key--stick .joystick-stick {
     transform-box: view-box;
-    transform-origin: 21px 28px;
+    transform-origin: 21px 27px;
     transform: rotate(calc(var(--stick-x, 0) * 24deg)) scaleY(calc(1 - var(--stick-y-abs, 0) * 0.22));
     transition: transform 80ms ease-out;
 }
@@ -114,8 +135,8 @@ body > canvas {
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .axis-icon,
-    .axis-icon--stick .joystick-stick {
+    .key,
+    .key--stick .joystick-stick {
         transition: none;
     }
 }
