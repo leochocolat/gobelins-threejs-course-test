@@ -22,6 +22,7 @@ import {
     Raycaster,
     RepeatWrapping,
     Scene,
+    Spherical,
     ShaderMaterial,
     ShadowMaterial,
     UniformsLib,
@@ -35,6 +36,13 @@ import LegoPropsManager from './LegoPropsManager';
 import floorVertexShader from './shaders/floor/vertex.glsl';
 import floorFragmentShader from './shaders/floor/fragment.glsl';
 import { keysAsOptions } from './utils/debug';
+
+// Joystick camera, radians per second at full tilt
+const CAMERA_ORBIT_SPEED = 2;
+const CAMERA_TILT_SPEED = 1.2;
+const CAMERA_MIN_POLAR = 0.2; // Almost top view
+const CAMERA_MAX_POLAR = Math.PI / 2 - 0.1; // Almost level with the floor
+const CAMERA_FOLLOW_SPEED = 6;
 
 export default class SceneLegoBuilder extends Scene {
     constructor(options = {}) {
@@ -82,6 +90,9 @@ export default class SceneLegoBuilder extends Scene {
 
         // Turned off while the Axis exit overlay is open
         this.inputEnabled = true;
+
+        // Point the orbit camera glides to when the cell is picked with the joystick, null when idle
+        this.cameraFocus = null;
 
         this.applySettings();
 
@@ -406,15 +417,6 @@ export default class SceneLegoBuilder extends Scene {
         this.updateGhost();
     }
 
-    changeSize(delta) {
-        if (!this.isReady || !this.inputEnabled) return;
-
-        const size = delta < 0 ? this.legoPropsManager.decreaseSize() : this.legoPropsManager.increaseSize();
-        this.updateGhostSize(size);
-
-        this.updateGhost();
-    }
-
     cycleSize() {
         if (!this.isReady || !this.inputEnabled) return;
 
@@ -433,6 +435,47 @@ export default class SceneLegoBuilder extends Scene {
         const step = this.getGridStep(direction);
 
         this.setTargetCell(this.targetCell.x + step.x, this.targetCell.y + step.y, { animate: true });
+
+        // Keep the selected cell in view
+        this.cameraFocus = new Vector3(this.cellToWorld(this.targetCell.x), 0, this.cellToWorld(this.targetCell.y));
+    }
+
+    /**
+     * Orbits the active camera around its target, from an analog input (-1..1 on each axis):
+     * x turns around the scene, y tilts the camera up (top view) and down
+     */
+    orbitCamera(x, y, deltaTime) {
+        const { controls } = this.camera;
+        if (!controls || !this.isReady || !this.inputEnabled || (x === 0 && y === 0)) return;
+
+        const offset = this.camera.position.clone().sub(controls.target);
+        const spherical = new Spherical().setFromVector3(offset);
+
+        spherical.theta += x * CAMERA_ORBIT_SPEED * deltaTime;
+        spherical.phi -= y * CAMERA_TILT_SPEED * deltaTime;
+        spherical.phi = MathUtils.clamp(spherical.phi, CAMERA_MIN_POLAR, Math.min(controls.maxPolarAngle, CAMERA_MAX_POLAR));
+
+        offset.setFromSpherical(spherical);
+        this.camera.position.copy(controls.target).add(offset);
+    }
+
+    /**
+     * Glides the orbit camera (target and position together, the view angle is kept) to the camera focus
+     */
+    updateCameraFocus(deltaTime) {
+        const { controls } = this.camera;
+        if (!controls || !this.cameraFocus) return;
+
+        const focus = this.cameraFocus.clone();
+        focus.y = controls.target.y;
+
+        const step = focus.sub(controls.target).multiplyScalar(1 - Math.exp(-CAMERA_FOLLOW_SPEED * deltaTime));
+
+        controls.target.add(step);
+        this.camera.position.add(step);
+
+        // Done: stop following, so mouse panning is left alone
+        if (step.lengthSq() < 1e-6) this.cameraFocus = null;
     }
 
     /**
@@ -621,7 +664,8 @@ export default class SceneLegoBuilder extends Scene {
         camera.updateProjectionMatrix();
     }
 
-    update() {
+    update(deltaTime) {
+        this.updateCameraFocus(deltaTime);
         this.cameras.debug.controls.update();
     }
 

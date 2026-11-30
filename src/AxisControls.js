@@ -4,12 +4,12 @@ import Axis from 'axis-api';
  * Maps the Axis machine controls to the lego builder.
  *
  * Both sides of the cabinet work the same way, so one player can use either group:
- * - Joystick 1 quickmove: move the target cell of the next lego
- * - Joystick 2 quickmove: left / right rotate, up / down change size
+ * - Joystick 1 quickmove: move the target cell of the next lego (the camera follows it)
+ * - Joystick 2: orbit the camera, left / right turns around the scene, up / down tilts
  * - A: place the lego
  * - X: next color
- * - I / S: rotate left / right
- * - W: cycle size (1 → 2 → 3)
+ * - I: rotate a quarter turn
+ * - S: cycle size (1 → 2 → 3)
  *
  * On a laptop the same Axis objects are driven by the keyboard and a gamepad,
  * so the game code is identical on the machine and in the browser.
@@ -29,6 +29,7 @@ export default class AxisControls {
         this.scene = options.scene;
 
         this.heldKeys = new Set();
+        this.lastTime = performance.now();
 
         this.registerKeyboardKeys();
         this.gamepadEmulator = this.createGamepadEmulator();
@@ -41,6 +42,8 @@ export default class AxisControls {
         // Keyboard keys are matched on event.key by axis-api
         Axis.registerKeys('Enter', 'a', 1);
         Axis.registerKeys(' ', 'x', 1);
+        Axis.registerKeys('r', 'i', 1); // Rotate
+        Axis.registerKeys('b', 's', 1); // Brick size
     }
 
     createGamepadEmulator() {
@@ -49,12 +52,11 @@ export default class AxisControls {
         Axis.joystick1.setGamepadEmulatorJoystick(gamepadEmulator, 0);
         Axis.joystick2.setGamepadEmulatorJoystick(gamepadEmulator, 1);
 
-        // W3C standard layout: Cross/A, Circle/B, Square/X, Triangle/Y, R1
+        // W3C standard layout: Cross/A, Circle/B, Square/X, Triangle/Y
         Axis.registerGamepadEmulatorKeys(gamepadEmulator, 0, 'a', 1);
         Axis.registerGamepadEmulatorKeys(gamepadEmulator, 1, 'x', 1);
         Axis.registerGamepadEmulatorKeys(gamepadEmulator, 2, 'i', 1);
         Axis.registerGamepadEmulatorKeys(gamepadEmulator, 3, 's', 1);
-        Axis.registerGamepadEmulatorKeys(gamepadEmulator, 5, 'w', 1);
 
         return gamepadEmulator;
     }
@@ -62,7 +64,6 @@ export default class AxisControls {
     setupEventListeners() {
         Axis.addEventListener('keydown', this.keydownHandler.bind(this));
         Axis.joystick1.addEventListener('joystick:quickmove', this.joystick1QuickmoveHandler.bind(this));
-        Axis.joystick2.addEventListener('joystick:quickmove', this.joystick2QuickmoveHandler.bind(this));
 
         Axis.addEventListener('exit:attempted', this.exitAttemptedHandler.bind(this));
         Axis.addEventListener('exit:canceled', this.exitCanceledHandler.bind(this));
@@ -73,8 +74,17 @@ export default class AxisControls {
     }
 
     update() {
+        const now = performance.now();
+        const deltaTime = Math.min((now - this.lastTime) / 1000, 0.1);
+        this.lastTime = now;
+
         this.gamepadEmulator.update();
         this.updateKeyboardJoysticks();
+
+        // Analog camera: read the last position every frame rather than on each event,
+        // so the speed does not depend on how often the hardware sends positions
+        const { x, y } = Axis.joystick2.position;
+        this.scene.orbitCamera(x, y, deltaTime);
 
         requestAnimationFrame(this.update.bind(this));
     }
@@ -84,7 +94,8 @@ export default class AxisControls {
      * so axis-api handles the quickmove repeat itself
      */
     updateKeyboardJoysticks() {
-        KEYBOARD_JOYSTICKS.forEach(({ joystick, keys }) => {
+        KEYBOARD_JOYSTICKS.forEach((keyboardJoystick) => {
+            const { joystick, keys } = keyboardJoystick;
             const position = { x: 0, y: 0 };
             let isHeld = false;
 
@@ -99,7 +110,9 @@ export default class AxisControls {
                 if (keys[code] === 'right') position.x += 1;
             }
 
-            if (isHeld) joystick().moveHandler(position, { isGamepad: true });
+            // Once more when released, to bring the stick back to the center
+            if (isHeld || keyboardJoystick.wasHeld) joystick().moveHandler(position, { isGamepad: true });
+            keyboardJoystick.wasHeld = isHeld;
         });
     }
 
@@ -109,20 +122,12 @@ export default class AxisControls {
     keydownHandler(e) {
         if (e.key === 'a') this.scene.placeLego();
         if (e.key === 'x') this.scene.nextColor();
-        if (e.key === 'i') this.scene.rotate(-1);
-        if (e.key === 's') this.scene.rotate(1);
-        if (e.key === 'w') this.scene.cycleSize();
+        if (e.key === 'i') this.scene.rotate(1);
+        if (e.key === 's') this.scene.cycleSize();
     }
 
     joystick1QuickmoveHandler(e) {
         this.scene.moveTarget(e.direction);
-    }
-
-    joystick2QuickmoveHandler(e) {
-        if (e.direction === 'left') this.scene.rotate(-1);
-        if (e.direction === 'right') this.scene.rotate(1);
-        if (e.direction === 'up') this.scene.changeSize(1);
-        if (e.direction === 'down') this.scene.changeSize(-1);
     }
 
     exitAttemptedHandler() {

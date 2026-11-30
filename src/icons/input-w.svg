@@ -1,8 +1,0 @@
-<svg width="42" height="42" viewBox="0 0 42 42" fill="none" xmlns="http://www.w3.org/2000/svg">
-<!-- Not in the Axis icon set: drawn to match input-a/i/s/x (solid disc, letter cut out) -->
-<mask id="input-w-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="42" height="42">
-<circle cx="21" cy="21" r="21" fill="white"/>
-<path d="M9.5 12.5L15 30.5L21 18L27 30.5L32.5 12.5" stroke="black" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/>
-</mask>
-<circle cx="21" cy="21" r="21" fill="currentColor" mask="url(#input-w-mask)"/>
-</svg>
