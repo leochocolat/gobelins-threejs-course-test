@@ -55,9 +55,9 @@ void main() {
     outputColor = mix(outputColor, uAnimationColor, cellActive);
 
     // "Fog"
-    // float fakeFog = 1.0 * distance(uv, vec2(0.5));
-    // fakeFog = smoothstep(uFogStart, uFogEnd, fakeFog);
-    // outputColor = mix(outputColor, uFogColor, fakeFog);
+    float fakeFog = 1.0 * distance(uv, vec2(0.5));
+    fakeFog = smoothstep(uFogStart, uFogEnd, fakeFog);
+    outputColor = mix(outputColor, uFogColor, fakeFog);
 
     gl_FragColor = vec4(vec3(outputColor), 1.0);
 

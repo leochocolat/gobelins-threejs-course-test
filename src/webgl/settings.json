@@ -6,7 +6,7 @@
             "enabled": true,
             "type": "PCF"
         },
-        "transmissionResolution": 0.5
+        "transmissionResolution": 0
     },
     "postprocessing": {
         "invert": {
@@ -63,7 +63,7 @@
                 "metalness": 0.1,
                 "clearcoat": 0.1,
                 "clearcoatRoughness": 0.1,
-                "transmission": 0.8,
+                "transmission": 0,
                 "thickness": 0.1
             },
             "palette": ["#ff0000", "#0000ff", "#ffff00"]
