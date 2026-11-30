@@ -41,7 +41,8 @@ class WebGLApplication {
         this.renderWidth = window.innerWidth;
         this.renderHeight = window.innerHeight;
 
-        this.debugger = new Pane({ title: 'Debug' });
+        // Debug panel only with #debug in the URL (e.g. http://localhost:5173/#debug)
+        this.debugger = window.location.hash === '#debug' ? new Pane({ title: 'Debug' }) : null;
         this.renderer = this.createRenderer();
         this.composer = this.createComposer();
         this.scene = this.createScene();
@@ -196,6 +197,8 @@ class WebGLApplication {
      * Debugging
      */
     createDebugFolder() {
+        if (!this.debugger) return;
+
         const rendererSettings = this.settings.renderer;
         const apply = () => this.applyRendererSettings();
 

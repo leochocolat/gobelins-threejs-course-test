@@ -63,6 +63,12 @@ export default class LegoPropsManager {
         return this.size;
     }
 
+    // 1 → 2 → 3 → 1, for a single button
+    cycleSize() {
+        this.size = (this.size % 3) + 1;
+        return this.size;
+    }
+
     decreaseSize() {
         this.size = MathUtils.clamp(this.size - 1, 1, 3);
         return this.size;

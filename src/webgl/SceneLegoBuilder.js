@@ -26,6 +26,7 @@ import {
     ShadowMaterial,
     UniformsLib,
     Vector2,
+    Vector3,
 } from 'three';
 import { GLTFLoader, HDRLoader, OrbitControls } from 'three/examples/jsm/Addons.js';
 import { gsap } from 'gsap';
@@ -75,10 +76,12 @@ export default class SceneLegoBuilder extends Scene {
         this.pointer = new Vector2();
         this.raycaster = new Raycaster();
         this.isRayIntersecting = false;
-        this.mouseGridPosition = new Vector2();
-        this.mouseGridCellX = null;
-        this.mouseGridCellY = null;
-        this.mouseGridFlatIndex = this.getGridFlatIndex(this.mouseGridCellX, this.mouseGridCellY);
+
+        // Grid cell where the next lego lands, driven by the mouse or the Axis joystick
+        this.targetCell = { x: this.gridCellX, y: this.gridCellY };
+
+        // Turned off while the Axis exit overlay is open
+        this.inputEnabled = true;
 
         this.applySettings();
 
@@ -104,10 +107,13 @@ export default class SceneLegoBuilder extends Scene {
         this.start();
 
         this.spawnLego();
+        this.updateGhost();
     }
 
     start() {
         this.isReady = true;
+
+        this.dispatchEvent({ type: 'ready', color: this.legoPropsManager.color });
     }
 
     createFog() {
@@ -326,36 +332,181 @@ export default class SceneLegoBuilder extends Scene {
 
         this.legos.push(lego);
 
-        if (this.mouseGridCellX !== null && this.mouseGridCellY !== null) {
-            this.gridCellX = this.mouseGridCellX;
-            this.gridCellY = this.mouseGridCellY;
-        }
+        this.gridCellX = this.targetCell.x;
+        this.gridCellY = this.targetCell.y;
 
         const altitude = this.getAltitude(this.gridCellX, this.gridCellY, size, rotation);
 
         lego.position.y = altitude + 2;
-        lego.position.x = this.mouseGridPosition.x || 0;
-        lego.position.z = this.mouseGridPosition.z || 0;
+        lego.position.x = this.cellToWorld(this.gridCellX);
+        lego.position.z = this.cellToWorld(this.gridCellY);
 
         lego.rotation.y = rotation;
 
         this.add(lego);
 
+        const timeScale = 1.5;
+        const fallStart = 0.5;
+        const fallDuration = 0.8;
+
         const timeline = new gsap.timeline();
-        timeline.timeScale(1.5);
+        timeline.timeScale(timeScale);
         timeline.fromTo(lego.scale, { x: 0, y: 0, z: 0 }, { x: 1, y: 1, z: 1, duration: 0.5, ease: 'power3.out' }, 0);
         if (lego.model) timeline.to(lego.model.rotation, { y: Math.PI * 2, duration: 1, ease: 'power3.out' }, 0);
         timeline.to(lego.position, { y: lego.position.y + 1.5, duration: 1, ease: 'power3.out' }, 0);
-        timeline.to(lego.position, { y: altitude, duration: 0.8, ease: 'power4.in' }, 0.5);
+        timeline.to(lego.position, { y: altitude, duration: fallDuration, ease: 'power4.in' }, fallStart);
         timeline.call(() => {
             this.playFloorImpact(color, lego.position);
+            this.dispatchEvent({ type: 'lego:land', color });
         }, null);
+
+        // Real-time seconds, for effects outside the scene that follow the fall (LED strips)
+        this.dispatchEvent({
+            type: 'lego:spawn',
+            color,
+            fallStart: fallStart / timeScale,
+            landTime: (fallStart + fallDuration) / timeScale,
+        });
 
         this.updateAltitude(this.gridCellX, this.gridCellY, size, rotation);
 
+        // The cell just got higher, lift the ghost on top of the new lego
+        this.updateGhost();
+
         return lego;
     }
-    thi;
+
+    /**
+     * Actions, shared by the mouse, the keyboard and the Axis controllers
+     */
+    placeLego() {
+        if (!this.isReady || !this.inputEnabled) return;
+
+        this.spawnLego();
+    }
+
+    nextColor() {
+        if (!this.isReady || !this.inputEnabled) return;
+
+        const color = this.legoPropsManager.nextColor();
+        this.setGhostColor(color);
+
+        this.dispatchEvent({ type: 'color:change', color });
+    }
+
+    rotate(direction) {
+        if (!this.isReady || !this.inputEnabled) return;
+
+        const rotation =
+            direction < 0 ? this.legoPropsManager.previousRotation() : this.legoPropsManager.nextRotation();
+
+        gsap.killTweensOf(this.ghostLego.rotation);
+        gsap.to(this.ghostLego.rotation, { y: rotation, duration: 0.5, ease: 'power3.out' });
+
+        this.updateGhost();
+    }
+
+    changeSize(delta) {
+        if (!this.isReady || !this.inputEnabled) return;
+
+        const size = delta < 0 ? this.legoPropsManager.decreaseSize() : this.legoPropsManager.increaseSize();
+        this.updateGhostSize(size);
+
+        this.updateGhost();
+    }
+
+    cycleSize() {
+        if (!this.isReady || !this.inputEnabled) return;
+
+        const size = this.legoPropsManager.cycleSize();
+        this.updateGhostSize(size);
+
+        this.updateGhost();
+    }
+
+    /**
+     * Moves the target one cell in a screen direction ("up", "down", "left", "right")
+     */
+    moveTarget(direction) {
+        if (!this.isReady || !this.inputEnabled) return;
+
+        const step = this.getGridStep(direction);
+
+        this.setTargetCell(this.targetCell.x + step.x, this.targetCell.y + step.y, { animate: true });
+    }
+
+    /**
+     * Converts a screen direction into a one-cell grid step, relative to the active camera.
+     * The grid is seen at 45° from the isometric camera, so ties are broken by turning
+     * clockwise: up goes up-right on screen, right goes down-right, and so on.
+     */
+    getGridStep(direction) {
+        const forward = this.camera.getWorldDirection(new Vector3());
+        forward.y = 0;
+        forward.normalize();
+
+        // Screen right on the ground, perpendicular to forward
+        const right = new Vector3(-forward.z, 0, forward.x);
+
+        const screenDirections = {
+            up: forward,
+            down: forward.clone().negate(),
+            right: right,
+            left: right.clone().negate(),
+        };
+
+        const vector = screenDirections[direction].clone();
+        const clockwise = new Vector3(-vector.z, 0, vector.x);
+        vector.addScaledVector(clockwise, 0.01);
+
+        if (Math.abs(vector.x) > Math.abs(vector.z)) return { x: Math.sign(vector.x), y: 0 };
+        return { x: 0, y: Math.sign(vector.z) };
+    }
+
+    setTargetCell(x, y, options = {}) {
+        this.targetCell.x = MathUtils.clamp(x, 0, this.gridSize - 1);
+        this.targetCell.y = MathUtils.clamp(y, 0, this.gridSize - 1);
+
+        this.updateGhost(options);
+    }
+
+    /**
+     * Places the ghost lego and cell on the target cell, on top of what is already built
+     */
+    updateGhost(options = {}) {
+        const x = this.cellToWorld(this.targetCell.x);
+        const z = this.cellToWorld(this.targetCell.y);
+
+        const altitude = this.getAltitude(
+            this.targetCell.x,
+            this.targetCell.y,
+            this.legoPropsManager.size,
+            this.legoPropsManager.rotation,
+        );
+
+        this.ghostLego.visible = true;
+        this.ghostCell.visible = true;
+
+        gsap.killTweensOf(this.ghostLego.position);
+        gsap.killTweensOf(this.ghostCell.position);
+
+        if (options.animate) {
+            const tween = { duration: 0.15, ease: 'power2.out' };
+            gsap.to(this.ghostLego.position, { x, y: altitude, z, ...tween });
+            gsap.to(this.ghostCell.position, { x, z, ...tween });
+        } else {
+            this.ghostLego.position.set(x, altitude, z);
+            this.ghostCell.position.set(x, -0.5, z);
+        }
+    }
+
+    cellToWorld(cell) {
+        return cell - (this.gridSize - 1) / 2;
+    }
+
+    worldToCell(position) {
+        return Math.round(position) + (this.gridSize - 1) / 2;
+    }
 
     playFloorImpact(color, position) {
         this.floorImpactTimeline?.kill();
@@ -387,62 +538,26 @@ export default class SceneLegoBuilder extends Scene {
 
         this.isRayIntersecting = true;
 
-        this.ghostLego.visible = true;
-        this.ghostCell.visible = true;
-
         const { point } = intersects[0];
 
-        this.mouseGridPosition = point;
-        this.mouseGridPosition.x = Math.round(point.x);
-        this.mouseGridPosition.z = Math.round(point.z);
-
-        // Update ghost Cell position
-        this.ghostCell.position.set(this.mouseGridPosition.x, -0.5, this.mouseGridPosition.z);
-
-        // Transform grid position into grid data index :
-
-        this.mouseGridCellX = MathUtils.mapLinear(
-            this.mouseGridPosition.x,
-            -(this.gridSize - 1) / 2,
-            (this.gridSize - 1) / 2,
-            0,
-            this.gridSize - 1,
-        );
-
-        this.mouseGridCellY = MathUtils.mapLinear(
-            this.mouseGridPosition.z,
-            -(this.gridSize - 1) / 2,
-            (this.gridSize - 1) / 2,
-            0,
-            this.gridSize - 1,
-        );
-
-        this.mouseAltitude = this.getAltitude(
-            this.mouseGridCellX,
-            this.mouseGridCellY,
-            this.legoPropsManager.size,
-            this.legoPropsManager.rotation,
-        );
-
-        // Update Ghost position
-        this.ghostLego.position.set(this.mouseGridPosition.x, this.mouseAltitude, this.mouseGridPosition.z);
+        this.setTargetCell(this.worldToCell(point.x), this.worldToCell(point.z));
     }
 
     getGridFlatIndex(x, y) {
         return this.gridSize * y + x;
     }
 
-    getAltitude(x, y, size, rotation) {
-        const baseAltitude = this.gridData[this.getGridFlatIndex(x, y)];
-
-        if (size == 1) return baseAltitude;
-
+    /**
+     * Flat indexes of the cells covered by a lego, skipping cells outside the grid
+     * (a long lego near the edge would otherwise wrap onto the next row)
+     */
+    getFootprint(x, y, size, rotation) {
         const normalizedRotation = this.normalizeRotation(rotation);
         const rotationDirection = this.getRotationDirection(rotation);
 
-        const altitudes = [baseAltitude];
+        const indexes = [];
 
-        for (let i = 2; i <= size; i++) {
+        for (let i = 1; i <= size; i++) {
             const indexOffset = { x: 0, y: 0 };
 
             if (normalizedRotation === 0) indexOffset.y = i - 1;
@@ -450,44 +565,27 @@ export default class SceneLegoBuilder extends Scene {
             if (normalizedRotation === Math.PI) indexOffset.y = -(i - 1);
             if (normalizedRotation === 3 * (Math.PI / 2)) indexOffset.x = (i - 1) * -rotationDirection;
 
-            const newAltitude = this.gridData[this.getGridFlatIndex(x + indexOffset.x, y + indexOffset.y)];
-            altitudes.push(newAltitude);
+            const cellX = x + indexOffset.x;
+            const cellY = y + indexOffset.y;
+
+            if (cellX < 0 || cellX >= this.gridSize || cellY < 0 || cellY >= this.gridSize) continue;
+
+            indexes.push(this.getGridFlatIndex(cellX, cellY));
         }
 
-        altitudes.sort((a, b) => b - a);
+        return indexes;
+    }
 
-        return altitudes[0];
+    getAltitude(x, y, size, rotation) {
+        const altitudes = this.getFootprint(x, y, size, rotation).map((index) => this.gridData[index]);
+
+        return Math.max(...altitudes);
     }
 
     updateAltitude(x, y, size, rotation) {
-        const flatIndex = this.getGridFlatIndex(x, y);
-
-        if (size == 1) {
-            this.gridData[flatIndex] += 1;
-            return;
-        }
-
-        const normalizedRotation = this.normalizeRotation(rotation);
-        const rotationDirection = this.getRotationDirection(rotation);
-
-        const flatIndexes = [flatIndex];
-
-        for (let i = 2; i <= size; i++) {
-            const indexOffset = { x: 0, y: 0 };
-
-            if (normalizedRotation === 0) indexOffset.y = i - 1;
-            if (normalizedRotation === Math.PI / 2) indexOffset.x = (i - 1) * rotationDirection;
-            if (normalizedRotation === Math.PI) indexOffset.y = -(i - 1);
-            if (normalizedRotation === 3 * (Math.PI / 2)) indexOffset.x = (i - 1) * -rotationDirection;
-
-            const index = this.getGridFlatIndex(x + indexOffset.x, y + indexOffset.y);
-
-            flatIndexes.push(index);
-        }
-
         const altitude = this.getAltitude(x, y, size, rotation);
 
-        flatIndexes.forEach((index) => {
+        this.getFootprint(x, y, size, rotation).forEach((index) => {
             this.gridData[index] = altitude + 1;
         });
     }
@@ -528,7 +626,7 @@ export default class SceneLegoBuilder extends Scene {
     }
 
     setupEventListeners() {
-        document.body.addEventListener('keydown', this.keydownHandler.bind(this));
+        // Keyboard input goes through axis-api (see src/AxisControls.js)
         window.addEventListener('mousemove', this.mousemoveHandler.bind(this));
         document.body.addEventListener('pointerdown', this.pointerdownHandler.bind(this));
         document.body.addEventListener('pointerup', this.pointerupHandler.bind(this));
@@ -536,49 +634,8 @@ export default class SceneLegoBuilder extends Scene {
         this.cameras.debug.controls.addEventListener('end', this.controlsEndHandler.bind(this));
     }
 
-    keydownHandler(event) {
-        if (!this.isReady) return;
-
-        if (event.code === 'Space') {
-            const color = this.legoPropsManager.nextColor();
-            this.setGhostColor(color);
-        }
-
-        if (event.code === 'ArrowLeft') {
-            const rotation = this.legoPropsManager.previousRotation();
-
-            gsap.killTweensOf(this.ghostLego.rotation);
-            gsap.to(this.ghostLego.rotation, { y: rotation, duration: 0.5, ease: 'power3.out' });
-
-            this.raycast();
-        }
-
-        if (event.code === 'ArrowRight') {
-            const rotation = this.legoPropsManager.nextRotation();
-
-            gsap.killTweensOf(this.ghostLego.rotation);
-            gsap.to(this.ghostLego.rotation, { y: rotation, duration: 0.5, ease: 'power3.out' });
-
-            this.raycast();
-        }
-
-        if (event.code === 'ArrowUp') {
-            const size = this.legoPropsManager.increaseSize();
-            this.updateGhostSize(size);
-
-            this.raycast();
-        }
-
-        if (event.code === 'ArrowDown') {
-            const size = this.legoPropsManager.decreaseSize();
-            this.updateGhostSize(size);
-
-            this.raycast();
-        }
-    }
-
     mousemoveHandler(e) {
-        if (!this.isReady) return;
+        if (!this.isReady || !this.inputEnabled) return;
 
         this.pointer.x = (e.clientX / this.renderWidth) * 2 - 1;
         this.pointer.y = -(e.clientY / this.renderHeight) * 2 + 1;
@@ -605,7 +662,7 @@ export default class SceneLegoBuilder extends Scene {
 
         if (!this.isRayIntersecting) return;
 
-        this.spawnLego();
+        this.placeLego();
     }
 
     controlsChangeHandler(e) {}
@@ -705,6 +762,7 @@ export default class SceneLegoBuilder extends Scene {
 
         // The palette array is shared with the LegoPropsManager, only the ghost needs a refresh
         this.setGhostColor(this.legoPropsManager.color);
+        this.dispatchEvent({ type: 'color:change', color: this.legoPropsManager.color });
     }
 
     applyFloorSettings() {

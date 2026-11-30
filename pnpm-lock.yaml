@@ -8,6 +8,9 @@ importers:
 
   .:
     dependencies:
+      axis-api:
+        specifier: github:gobelins-axis/axis-api
+        version: https://codeload.github.com/gobelins-axis/axis-api/tar.gz/eb119bcf19163036ed6ba54853a4411797c3a151
       gsap:
         specifier: ^3.15.0
         version: 3.15.1
@@ -137,6 +140,24 @@ packages:
   '@rolldown/pluginutils@1.1.1':
     resolution: {integrity: sha512-glFIJDvLNDtJhT9qrMFWLPbvS+skxgt4L0K8Ei2YtnhPysAJnsI7nyxSJxKj4ADeKX0OLjC4ntRkwpLOoS3rwA==}
 
+  axis-api@https://codeload.github.com/gobelins-axis/axis-api/tar.gz/eb119bcf19163036ed6ba54853a4411797c3a151:
+    resolution: {gitHosted: true, integrity: sha512-UZCfDdjcMPkVHIlhN3fw9QJzYiv41z6oBGw3kNKb05ofEE7n1aaMYNE74bgoKQqb1JzNC96ZK4N1blSLJyJnUw==, tarball: https://codeload.github.com/gobelins-axis/axis-api/tar.gz/eb119bcf19163036ed6ba54853a4411797c3a151}
+    version: 1.0.0
+
+  color-convert@2.0.1:
+    resolution: {integrity: sha512-RRECPsj7iu/xb5oKYcsFHSppFNnsj/52OVTRKb4zP5onXwVF3zVmmToNcOfGC+CRDpfK/U584fMg38ZHCaElKQ==}
+    engines: {node: '>=7.0.0'}
+
+  color-name@1.1.4:
+    resolution: {integrity: sha512-dOy+3AuW3a2wNbZHIuMZpTcgjGuLU/uBL/ubcZF9OXbDo8ff4O8yVp5Bf0efS8uEoYo5q4Fx7dY9OgQGXgAsQA==}
+
+  color-string@1.9.1:
+    resolution: {integrity: sha512-shrVawQFojnZv6xM40anx4CkoDP+fZsw/ZerEMsW/pyzsRbElpsL/DBVW7q3ExxwusdNXI3lXpuhEZkzs8p5Eg==}
+
+  color@4.2.3:
+    resolution: {integrity: sha512-1rXeuUUiGGrykh+CeBdu5Ie7OJwinCgQY0bc7GCRxy5xVHy+moaqkpL/jqQq0MtQOeYcrqEz4abc5f0KtU7W4A==}
+    engines: {node: '>=12.5.0'}
+
   detect-libc@2.1.2:
     resolution: {integrity: sha512-Btj2BOOO83o3WyH59e8MgXsxEQVcarkUOpEYrubB0urwnN10yQ364rsiByU11nZlqWYZm05i/of7io4mzihBtQ==}
     engines: {node: '>=8'}
@@ -157,6 +178,9 @@ packages:
 
   gsap@3.15.1:
     resolution: {integrity: sha512-63yjWRFWj3QRP1UOuD8kcidCcy3nxb1mMRpwHr/xJRvPfm9GtWOXFAYUiL0ro1fgPq2nY53LR+98pAgy9BumBg==}
+
+  is-arrayish@0.3.4:
+    resolution: {integrity: sha512-m6UrgzFVUYawGBh1dUsWR5M2Clqic9RVXC/9f8ceNlv2IcO9j9J/z8UoCLPqtsPBFNzEpfR3xftohbfqDx8EQA==}
 
   lightningcss-android-arm64@1.33.0:
     resolution: {integrity: sha512-gEpRTalKdosp4Bb8qWtc2iOgE5SeIHlpS1up9bFq2wAyYhl1UdTObYiHe98zEM9SQvSoqQZ1IQD0JNpg3Ml5pg==}
@@ -263,6 +287,15 @@ packages:
     resolution: {integrity: sha512-p2rq4bfBmF0M6yaR8+A89fbkBQynZI2fxUW4G07eq9kpctAkpo7q5BZ4X4Mo4XZ7HHROu33cX9PeopUFN6u+2Q==}
     engines: {node: ^20.19.0 || >=22.12.0}
     hasBin: true
+
+  simple-keyboard-key-navigation@2.4.246:
+    resolution: {integrity: sha512-C5uup0v9VKv8Q4e3FHBjDpBf8cgdAKAnM9p23dFEJ2V7a38Enf09I762K5dTdZttanngBR8jnay8u0xWqXZGTw==}
+
+  simple-keyboard@3.8.208:
+    resolution: {integrity: sha512-lGhhjwlY5VBP8hOdWrstrE2GHkFNx5MDQ1dzYDIT9jyO5DF7A1t6CPpF6a/GqShiWz+yLfUOKddZFrX29y7OCQ==}
+
+  simple-swizzle@0.2.4:
+    resolution: {integrity: sha512-nAu1WFPQSMNr2Zn9PGSZK9AGn4t/y97lEm+MXTtUDwfP0ksAIX4nO+6ruD9Jwut4C49SB1Ws+fbXsm/yScWOHw==}
 
   source-map-js@1.2.4:
     resolution: {integrity: sha512-J7ZjMvHd9O1fcT/5V09QWaaSl2BbWx3F6O08spde82Namf9UB0GxRVIPiNbVsdKkoizHiSpTodo3vp2bAy91MA==}
@@ -390,6 +423,28 @@ snapshots:
 
   '@rolldown/pluginutils@1.1.1': {}
 
+  axis-api@https://codeload.github.com/gobelins-axis/axis-api/tar.gz/eb119bcf19163036ed6ba54853a4411797c3a151:
+    dependencies:
+      color: 4.2.3
+      simple-keyboard: 3.8.208
+      simple-keyboard-key-navigation: 2.4.246
+
+  color-convert@2.0.1:
+    dependencies:
+      color-name: 1.1.4
+
+  color-name@1.1.4: {}
+
+  color-string@1.9.1:
+    dependencies:
+      color-name: 1.1.4
+      simple-swizzle: 0.2.4
+
+  color@4.2.3:
+    dependencies:
+      color-convert: 2.0.1
+      color-string: 1.9.1
+
   detect-libc@2.1.2: {}
 
   fdir@6.5.0(picomatch@4.0.7):
@@ -400,6 +455,8 @@ snapshots:
     optional: true
 
   gsap@3.15.1: {}
+
+  is-arrayish@0.3.4: {}
 
   lightningcss-android-arm64@1.33.0:
     optional: true
@@ -488,6 +545,14 @@ snapshots:
       '@rolldown/binding-wasm32-wasi': 1.3.4
       '@rolldown/binding-win32-arm64-msvc': 1.3.4
       '@rolldown/binding-win32-x64-msvc': 1.3.4
+
+  simple-keyboard-key-navigation@2.4.246: {}
+
+  simple-keyboard@3.8.208: {}
+
+  simple-swizzle@0.2.4:
+    dependencies:
+      is-arrayish: 0.3.4
 
   source-map-js@1.2.4: {}
 

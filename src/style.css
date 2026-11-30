@@ -51,91 +51,80 @@ body > canvas {
     white-space: nowrap;
 }
 
-.hint .key:last-of-type {
-    margin-right: 6px;
+.hint .axis-icon:last-of-type {
+    margin-right: 4px;
 }
 
-/* Each key is a small brick: studs on top, darker bottom edge */
-.key {
-    --key-color: var(--lego-ink);
-    --key-text: #fff;
+/* Axis machine inputs, colored from the lego palette */
+.axis-icon {
+    --icon-color: var(--lego-ink);
 
-    position: relative;
-    display: inline-grid;
-    place-items: center;
-    min-width: 30px;
-    height: 28px;
-    margin-top: 4px;
-    padding: 0 8px;
-    box-sizing: border-box;
-    border-radius: 4px;
-    background: var(--key-color);
-    color: var(--key-text);
-    font: inherit;
-    font-weight: 600;
-    font-size: 14px;
-    line-height: 1;
-    box-shadow:
-        inset 0 -4px 0 rgb(0 0 0 / 0.22),
-        inset 0 1px 0 rgb(255 255 255 / 0.25);
+    display: inline-block;
+    width: 30px;
+    height: 30px;
+    color: var(--icon-color);
+    /* Same darker bottom edge as a brick */
+    filter: drop-shadow(0 2px 0 rgb(0 0 0 / 0.22));
     transition:
         transform 80ms ease-out,
-        box-shadow 80ms ease-out;
+        filter 80ms ease-out;
 }
 
-.key::before {
-    content: '';
-    position: absolute;
-    top: -4px;
-    left: 50%;
-    width: 12px;
-    height: 4px;
-    margin-left: -6px;
-    border-radius: 3px 3px 0 0;
-    background: var(--key-color);
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.3);
+.axis-icon svg {
+    display: block;
+    width: 100%;
+    height: 100%;
 }
 
-.key--wide {
-    min-width: 76px;
+.axis-icon--red {
+    --icon-color: var(--lego-red);
 }
 
-.key--wide::before {
-    left: 25%;
-    box-shadow:
-        inset 0 1px 0 rgb(255 255 255 / 0.3),
-        38px 0 0 var(--key-color);
+.axis-icon--blue {
+    --icon-color: var(--lego-blue);
 }
 
-.key--red {
-    --key-color: var(--lego-red);
+.axis-icon--yellow {
+    /* Pure yellow disappears on the light floor */
+    --icon-color: #f2c300;
 }
 
-.key--blue {
-    --key-color: var(--lego-blue);
-}
-
-.key--yellow {
-    --key-color: var(--lego-yellow);
-    --key-text: var(--lego-ink);
-}
-
-.key.is-pressed {
+.axis-icon.is-pressed {
     transform: translateY(2px);
-    box-shadow:
-        inset 0 -2px 0 rgb(0 0 0 / 0.22),
-        inset 0 1px 0 rgb(255 255 255 / 0.25);
+    filter: drop-shadow(0 0 0 rgb(0 0 0 / 0.22));
 }
 
-/* No physical keyboard, no keyboard hints */
+/* The stick tilts towards each joystick quickmove */
+.axis-icon--stick .joystick-stick {
+    transition: transform 80ms ease-out;
+}
+
+.axis-icon--stick[data-direction='up'] .joystick-stick {
+    transform: translateY(-3px);
+}
+
+.axis-icon--stick[data-direction='down'] .joystick-stick {
+    transform: translateY(2px);
+}
+
+.axis-icon--stick[data-direction='left'] .joystick-stick {
+    transform: translateX(-3px);
+}
+
+.axis-icon--stick[data-direction='right'] .joystick-stick {
+    transform: translateX(3px);
+}
+
+/* No physical controls on touch screens, no hints (the Axis machine always shows them) */
 @media (hover: none) {
-    .hints {
+    html:not(.is-axis-machine) .hints {
         display: none;
     }
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .key {
+    .axis-icon,
+    .axis-icon--stick .joystick-stick {
         transition: none;
     }
 }

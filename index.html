@@ -14,19 +14,27 @@
     <body>
         <canvas></canvas>
 
+        <!-- Axis controls. On a laptop the keyboard and gamepad emulate them (see src/AxisControls.js) -->
         <footer class="hints" aria-label="Controls">
             <p class="hint">
-                <kbd class="key key--red key--wide" data-code="Space">Space</kbd>
+                <span class="axis-icon axis-icon--stick" data-icon="joystick" data-axis-joystick="1" aria-label="Joystick"></span>
+                Move
+            </p>
+            <p class="hint">
+                <span class="axis-icon axis-icon--ink" data-icon="a" data-axis-key="a" aria-label="A button"></span>
+                Place
+            </p>
+            <p class="hint">
+                <span class="axis-icon axis-icon--red" data-icon="x" data-axis-key="x" aria-label="X button"></span>
                 Change color
             </p>
             <p class="hint">
-                <kbd class="key key--blue" data-code="ArrowLeft" aria-label="Left arrow">←</kbd>
-                <kbd class="key key--blue" data-code="ArrowRight" aria-label="Right arrow">→</kbd>
+                <span class="axis-icon axis-icon--blue" data-icon="i" data-axis-key="i" aria-label="I button"></span>
+                <span class="axis-icon axis-icon--blue" data-icon="s" data-axis-key="s" aria-label="S button"></span>
                 Rotate
             </p>
             <p class="hint">
-                <kbd class="key key--yellow" data-code="ArrowUp" aria-label="Up arrow">↑</kbd>
-                <kbd class="key key--yellow" data-code="ArrowDown" aria-label="Down arrow">↓</kbd>
+                <span class="axis-icon axis-icon--yellow" data-icon="w" data-axis-key="w" aria-label="W button"></span>
                 Brick size
             </p>
         </footer>
